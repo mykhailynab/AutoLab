@@ -12,7 +12,7 @@ runs, tests and figures. Experiments run on this computer, on any number of serv
 ## Start
 Clone it into your project under any name (here `lab`). In the project's folder:
 ```bash
-git clone -o upstream <url of AutoLab> lab
+git clone -o upstream git@github.com:mykhailynab/AutoLab.git lab
 git -C lab remote set-url --push upstream no_push   # so that your experiments are never pushed to AutoLab
 echo "lab/" >> .gitignore                           # if your project is a git repository
 python3 lab/lab.py selftest                         # optional, a minute: tries everything in a temporary copy
@@ -86,7 +86,7 @@ The lab has a repository of its own, inside your project's or next to it. The we
 `.gitignore` here leaves out results, media, checkpoints, keys and connections.
 
 - `upstream` is AutoLab itself: you only fetch from it. Pushing there is switched off, because it would publish your experiments.
-- To back up a lab or share it, give it a private repository of its own: `git remote add origin <url of that repository>`, then `git push -u origin main`.
+- To back up a lab or share it, give it a private repository of its own: `git remote add origin <url of that repository>`, then `git push -u origin main`. Create it empty and with SHA-256, as the lab's own.
 - Do not use the folder in which you develop AutoLab as a lab: your experiments would get into its history. `lab.py selftest` is safe there.
 
 ## Updating
@@ -99,10 +99,13 @@ python3 lab.py selftest
 ```
 Then restart the website and `lab.py watch`, and follow the *To do* notes in [CHANGELOG.md](CHANGELOG.md).
 
-**A lab that was copied, not cloned**, is connected once. First copy the new `lab.py`, `CHANGELOG.md`, `autolab/`, `docs/` and `common/tests/{labtest,compare,value_check}.py` into it and commit. If you changed any of these
+**A lab that was copied, not cloned**, is connected once. AutoLab's repository uses SHA-256 commit ids, and git cannot merge between SHA-1 and SHA-256. If `git rev-parse --show-object-format` prints `sha1` in the lab
+(repositories made by `lab.py init` up to 25 Dec 2026, or by a plain `git init`), convert the lab's repository first, with `git fast-export` into a new one made by `git init --object-format=sha256`.
+
+Then copy the new `lab.py`, `CHANGELOG.md`, `autolab/`, `docs/` and `common/tests/{labtest,compare,value_check}.py` into it and commit. If you changed any of these
 files, merge your changes by hand. The last command only joins the histories and leaves your files as they are, so whatever you did not copy will not come with later updates either.
 ```bash
-git remote add upstream <url of AutoLab>
+git remote add upstream git@github.com:mykhailynab/AutoLab.git
 git remote set-url --push upstream no_push
 git fetch upstream
 git merge -s ours --allow-unrelated-histories upstream/main

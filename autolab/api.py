@@ -1543,7 +1543,7 @@ def init_repo(ctx):
     """Give the lab a git repository of its own, with a first commit. Needed for a history of changes and to send code to servers."""
     if store.has_git():
         return {"message": "The lab has a git repository already."}
-    store.git("init", "-q")
+    store.git("init", "-q", "--object-format=sha256")   # as AutoLab's own repository: git cannot merge between SHA-1 and SHA-256
     return {"message": f"Created {ROOT}/.git, first commit {store.commit('start of the lab')}."}
 
 

@@ -129,6 +129,7 @@ def inside():
     do("start_runner", name="far")
     do("start_runner", name="here", here=True)
     check("two runners", {s["name"]: s["heartbeat_age"] is not None for s in api.state()["servers"]} == {"here": True, "far": True})
+    check("the lab's repository uses SHA-256, as AutoLab's does", store.git("rev-parse", "--show-object-format") == "sha256")
     check("servers.json stays out of git", "servers.json" not in store.git("ls-files"))
 
     # ---- a study, written by an agent

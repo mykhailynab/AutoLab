@@ -5,6 +5,8 @@ Changes of the lab's software, newest first. *To do* says what a lab in use need
 ## 25 Dec 2026
 
 ### Fixed
+- **`lab.py init` made a repository that could not be connected to AutoLab's.** It now uses SHA-256 commit ids, as AutoLab's repository does; git 2.29 or newer is needed. *To do:* a copied lab whose repository is SHA-1 has to be
+  converted before it is connected, see [Updating](README.md#updating).
 - **Send now sent every waiting note.** It now sends only the note it stands under. Other notes keep their own countdown, also one put off with *Wait 3 min longer*, and a note edited after *Send now* waits again.
   (`send_notes` in `autolab/api.py`, `notify` in `autolab/store.py`, `fillSend` in `autolab/app.js`.) *To do:* a note sent in the moment of the update waits for its countdown once more.
 - **`lab.py watch` crashed once a run had finished.**
