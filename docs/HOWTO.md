@@ -18,6 +18,8 @@ Website: *New task* at the end of a proposal. It starts as NOT IMPLEMENTED. Fill
 - add the queue items yourself and set *implemented*.
 
 ## A queue item (a run)
+To find one, use the search field above the queue's tabs. It looks through all items on every server, whatever their state, by name, number, task, server and note; several words must all match. Empty it or click a tab to leave.
+
 | field | meaning |
 |---|---|
 | name | also the folder of its results, `runs/<name>/` |

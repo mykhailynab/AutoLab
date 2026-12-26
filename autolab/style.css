@@ -92,7 +92,7 @@ details.box { border: 1px solid var(--line); border-radius: 8px; padding: .3rem 
 .note { background: var(--tint); border-radius: 7px; padding: .5rem .8rem; margin: .5rem 0; }
 
 label.field { display: block; margin: .7rem 0; } label.field > span { display: block; font-weight: 600; font-size: .92rem; margin-bottom: .2rem; }
-input, textarea, select { font: inherit; color: inherit; background: var(--card); border: 1px solid var(--soft); border-radius: 6px; padding: .4rem .55rem; } input[type=text], textarea { width: 100%; }
+input, textarea, select { font: inherit; color: inherit; background: var(--card); border: 1px solid var(--soft); border-radius: 6px; padding: .4rem .55rem; } input:is([type=text], [type=search]), textarea { width: 100%; }
 input[type=number] { width: 5.5rem; } input[type=checkbox] { width: 1.1rem; height: 1.1rem; vertical-align: -.2rem; margin-right: .35rem; } textarea { min-height: 5rem; resize: vertical; field-sizing: content; max-height: 60vh; }
 textarea.code, input.code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .85rem; }
 .check { white-space: nowrap; }

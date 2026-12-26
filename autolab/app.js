@@ -4,7 +4,7 @@
 
 let S = null, tag = null, skew = 0;
 const saved = JSON.parse(localStorage.getItem("lab") || "{}");
-const ui = {proposal: null, type: "all", filter: "current", tab: "queue", open: [], ...saved, type: "all"};
+const ui = {proposal: null, type: "all", filter: "current", tab: "queue", open: [], ...saved, type: "all", search: ""};
 const open = new Set(ui.open);
 const busy = new Map();        // button key -> operation id, or true while the request is on its way
 const cards = new Map();       // card key -> {json, el}
@@ -481,7 +481,7 @@ function goTo({item, id, folds = []}, at) {
     const i = S.items.find(i => i.name === item);
     if (!i) return;
     ui.server = i.on; ui.tab = ["done", "failed"].includes(i.state) ? "past" : ["backlog", "cancelled"].includes(i.state) ? "backlog" : "queue";
-    if (ui.tab === "past") ui.search = i.name;   // that list shows only the newest ones
+    ui.search = ui.tab === "past" ? i.name : "";   // that list shows only the newest ones
     persist(); render(); el = at($("queue"));
     if (!el && i.tasks.length) { id = i.tasks[0]; folds = [(i.kind === "smoke" ? "smoke:" : "items:") + id]; ui.items = {...ui.items, [id]: "all"}; }   // items of this computer that wait stand only there
   }
@@ -1032,6 +1032,19 @@ function move(a, b) {
   order.join() === s.order.join() ? orders.delete(s.name) : orders.set(s.name, order);
   render();
 }
+/* The items on all servers, whatever their state, that hold every word of the search. Those that wait stand in the order of their queues. */
+const queueView = () => "queue:" + (ui.search.trim() ? "search" : ui.tab);
+function searchHits(text) {
+  const wanted = text.toLowerCase().split(/\s+/).filter(Boolean), titles = new Map(S.proposals.flatMap(p => p.tasks).map(t => [t.id, t.title]));
+  const rank = new Map(S.servers.flatMap(s => orders.get(s.name) || s.order).map((n, k) => [n, k]));
+  const hits = S.items.filter(i => { const all = [i.name, i.id, i.label, i.on, i.note, i.notes, i.agent_notes, ...i.tasks.flatMap(t => [t, titles.get(t)])].join(" ").toLowerCase(); return wanted.every(w => all.includes(w)); });
+  const group = (title, states, sort, max = Infinity) => {
+    const its = sort(hits.filter(i => states.includes(i.state)));
+    return its.length ? [h("h4", {}, `${title} (${its.length})`), its.slice(0, max).map(i => itemRow(i, "search")), its.length > max ? h("p", {cls: "muted small"}, `${its.length - max} older ones: narrow the search to see them.`) : null] : null;
+  };
+  return hits.length ? [group("Running", ["running", "stopped", "cancelling"], x => x), group("Waiting", ["queued"], x => x.sort((a, b) => (rank.get(a.name) ?? Infinity) - (rank.get(b.name) ?? Infinity) || 0)),
+    group("Backlog", ["backlog", "cancelled"], byRecency), group("Finished", ["done", "failed"], byRecency, 40)] : h("p", {cls: "muted"}, "No such item.");
+}
 function queuePanel() {
   const s = shownServer() || {order: [], name: ""}, by = new Map(S.items.map(i => [i.name, i])), kept = "queue" in S.locks, isLive = i => ["running", "stopped", "cancelling"].includes(i.state);
   if (orders.has(s.name) && [...orders.get(s.name)].sort().join() !== [...s.order].sort().join()) orders.delete(s.name);   // jobs came or went: start over
@@ -1048,24 +1061,30 @@ function queuePanel() {
       h("div", {cls: "row"}, check("Auto-start", !!s.autostart, v => act("set_autostart", {on: v, server: s.name}), s.slots > 1 ? `Start the next items whenever fewer than ${s.slots} run` : "Start the first item whenever nothing runs"), keepOut("queue", kept, "Stops agents from changing any queue, for example while you reorder one"), btn("Sync code", "sync_code", {name: s.name}, {title: `Commit the code and send it to ${s.name}; items that start later use it`})),
       h("p", {cls: "small muted"}, s.code ? ["Code on ", s.name, ": ", h("code", {}, s.code)] : `No code on ${s.name} yet; it is sent with the first item.`),
       order ? h("div", {cls: "note row"}, h("span", {cls: "grow"}, `The new order is not on ${s.name} yet.`), btn("Commit queue", "commit_queue", {order, rev: s.rev, server: s.name}, {cls: "primary"}), h("button", {type: "button", onclick: () => { orders.delete(s.name); render(); }}, "Restore queue")) : null];
-  let search = null;
   const body = {
     queue: () => [
       live.length ? [h("h4", {}, "Running"), live.map(i => itemRow(i, "queue"))] : null,
       h("h4", {}, `Waiting (${list.length})`), list.length ? list.map((i, k) => itemRow(i, "queue", {i: k, n: list.length})) : h("p", {cls: "muted"}, "Nothing is waiting.")],
     backlog: () => backlog.length ? backlog.map(i => itemRow(i, "backlog")) : h("p", {cls: "muted"}, "The backlog is empty."),
-    past: () => {
-      const box = h("div"), draw = q => { const hit = past.filter(i => !q || [i.name, i.id, i.on, i.note, i.notes, i.agent_notes, ...i.tasks].join(" ").toLowerCase().includes(q.toLowerCase()));
-        box.replaceChildren(...hit.slice(0, 40).map(i => itemRow(i, "past")), h("p", {cls: "muted small"}, hit.length > 40 ? `${hit.length - 40} older ones: narrow the search to see them.` : hit.length ? "" : "No such item.")); };
-      draw(ui.search || "");
-      search = h("label", {cls: "field"}, h("span", {}, "Search by name, task, server or note"), h("input", {type: "text", value: ui.search || "", oninput: e => { ui.search = e.target.value; persist(); $("queue-list").scrollTop = 0; draw(ui.search); }}));
-      return box;
-    },
+    past: () => [past.slice(0, 40).map(i => itemRow(i, "past")), h("p", {cls: "muted small"}, past.length > 40 ? `${past.length - 40} older ones: use the search above to find them.` : past.length ? "" : "Nothing has finished yet.")],
     ops: () => [h("h4", {}, "Tests and figures, on this computer (one at a time)"), mine.length ? [...mine].reverse().map(opRow) : h("p", {cls: "muted"}, "None yet."), h("h4", {}, "Exchanges with the servers"), other.length ? [...other].reverse().slice(0, 15).map(opRow) : h("p", {cls: "muted"}, "None yet.")],
   };
-  const rows = body[ui.tab]();
+  const views = Object.entries(tabs).map(([k, t]) => h("button", {type: "button", "data-tab": k, "aria-pressed": !ui.search.trim() && ui.tab === k, onclick: () => { ui.tab = k; ui.search = ""; persist(); render(); }}, t));
+  const rows = () => [ui.search.trim() ? searchHits(ui.search) : body[ui.tab]()].flat(Infinity).filter(Boolean);
+  /* The card is not redrawn while someone types in it, so typing changes the list and the tabs in place. The next drawing
+     must then build the card anew, also when the search is left for the tab it was built with. */
+  const typed = e => {
+    noteScroll("queue-list"); tops.delete("queue:search");
+    ui.search = e.target.value;
+    $("queue-list").replaceChildren(...rows());
+    for (const v of views) v.setAttribute("aria-pressed", String(!ui.search.trim() && ui.tab === v.dataset.tab));
+    setScroll("queue-list", queueView());
+    cards.get("queue").json = null;
+    refreshLive(); paintBusy();
+  };
+  const search = h("input", {type: "search", id: "queue-search", value: ui.search, "aria-label": "Search all queue items", placeholder: "Search all items: name, number, task or note", oninput: typed});
   return h("section", {cls: "card"}, h("h2", {}, "Queue"), settings,
-    s.name ? h("dl", {cls: "clears", title: "From each item's expected time, if the queue runs in this order"}, ["Total expected time", "Expected finish"].map((label, k) => h("div", {}, h("dt", {}, label), h("dd", {"data-clears": k}, queueClears()[k])))) : null, h("div", {cls: "tabs", role: "group", "aria-label": "Queue view"}, Object.entries(tabs).map(([k, t]) => h("button", {type: "button", "aria-pressed": ui.tab === k, onclick: () => { ui.tab = k; persist(); render(); }}, t))), search, h("div", {cls: "list", id: "queue-list", tabindex: 0, role: "region", "aria-label": "Queue items"}, rows));
+    s.name ? h("dl", {cls: "clears", title: "From each item's expected time, if the queue runs in this order"}, ["Total expected time", "Expected finish"].map((label, k) => h("div", {}, h("dt", {}, label), h("dd", {"data-clears": k}, queueClears()[k])))) : null, search, h("div", {cls: "tabs", role: "group", "aria-label": "Queue view"}, views), h("div", {cls: "list", id: "queue-list", tabindex: 0, role: "region", "aria-label": "Queue items"}, rows()));
 }
 
 /* ------------------------------------------------------------------------------------------------------------ drawing */
@@ -1133,7 +1152,7 @@ const setScroll = (id, view) => { viewOf[id] = view; const top = tops.get(view) 
 function render() {
   if (!S) return;
   noteScroll("task-list"); noteScroll("queue-list");
-  const was = [ui.proposal, ui.filter, ui.tab, ui.type].join(), edges = shownView === was ? [anchor(null, 0), ...["task-list", "queue-list"].map(id => $(id) && anchor($(id), $(id).getBoundingClientRect().top))] : [];
+  const was = [ui.proposal, ui.filter, queueView(), ui.type].join(), edges = shownView === was ? [anchor(null, 0), ...["task-list", "queue-list"].map(id => $(id) && anchor($(id), $(id).getBoundingClientRect().top))] : [];
   shownView = was;
   if (!S.proposals.some(p => p.id === ui.proposal)) ui.proposal = (inOrder(S.proposals)[0] || {}).id;
   const p = S.proposals.find(x => x.id === ui.proposal), list = $("proposal-list"), listTop = list ? list.scrollTop : null;
@@ -1155,8 +1174,8 @@ function render() {
     place($("task-list"), [...shown.map(t => card("t:" + t.id, [t, openIn(`T:${t.id}|`), S.servers.map(s => [s.name, s.default]), open.has("task:" + t.id), (ui.items || {})[t.id], [...open].filter(k => /^(hide|show):/.test(k) && k.includes(`:T:${t.id}|`)), itemsOf(t).map(steady), [...t.tests.flatMap(c => readsItems(c.command)), ...t.artifacts.flatMap(a => usesItems(a).its)].map(steady)], () => taskCard(p, t))), ...(shown.length ? [] : [card("none", ui.filter, () => h("p", {cls: "muted"}, "No task in this view."))])]);
     setScroll("task-list", `tasks:${p.id}:${ui.filter}`);
   }
-  place($("queue"), [card("queue", [ui.tab, ui.server, [...orders], S.servers.map(s => [s.name, s.default, s.order, s.autostart, s.code, s.slots, s.setup, s.gpus, s.runs_on]), "queue" in S.locks, openIn("Q|"), S.items.map(steady), ui.tab === "ops" ? S.ops : S.ops.filter(o => !o.ended).length], queuePanel)]);
-  setScroll("queue-list", "queue:" + ui.tab);
+  place($("queue"), [card("queue", [ui.tab, ui.search, ui.server, [...orders], S.servers.map(s => [s.name, s.default, s.order, s.autostart, s.code, s.slots, s.setup, s.gpus, s.runs_on]), "queue" in S.locks, openIn("Q|"), S.items.map(steady), ui.tab === "ops" ? S.ops : S.ops.filter(o => !o.ended).length], queuePanel)]);
+  setScroll("queue-list", queueView());
   refreshLive(); ages();
   if (S.title !== $("title").textContent) { $("title").textContent = S.title; document.title = S.title; }
   for (const [e, top, left] of scrollLater.splice(0)) { e.scrollTop = top; e.scrollLeft = left; }

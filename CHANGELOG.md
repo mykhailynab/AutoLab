@@ -18,6 +18,7 @@ Changes of the lab's software, newest first. *To do* says what a lab in use need
 - `set_test` with an unknown hypothesis is refused with a message.
 
 ### Added
+- **A search field for all queue items**, above the queue's tabs: running, waiting, backlog and finished ones on every server, by name, number, task, server or note. Before, only *Finished* had one.
 - **Auto-start respects *Expected RAM*.** An item waits until its estimate fits next to the running ones, and everything behind it waits too. *Run* starts it anyway. *To do:* check for estimates that are far too high.
 - **Runs are the first to be killed when memory runs out** (Linux), before the website, the queue runner or your session.
 - **Labs are cloned and updated with git**, see [Updating](README.md#updating). *To do:* connect a copied lab once, as described there.
